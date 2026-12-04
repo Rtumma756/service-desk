@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ServiceDesk — Call center &amp; service desk</title>
+<meta name="description" content="ServiceDesk: one app for the phone queue and ticket handling. Free, no sign-in, data stays in your browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%230b5fff'/%3E%3Ctext x='50' y='68' font-size='52' text-anchor='middle' fill='white'%3E%E2%98%8E%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- First-run tour: 3 steps, each with its own photo + animation + sample -->
+  <section id="tour" class="tour" aria-label="How ServiceDesk works" hidden>
+    <div class="tour-card" id="tour-card">
+      <div class="tour-media" id="tour-media"></div>
+      <div class="tour-body">
+        <div class="tour-kicker" id="tour-kicker"></div>
+        <h1 id="tour-title"></h1>
+        <p id="tour-text"></p>
+        <div class="sample" id="tour-sample"></div>
+        <div class="tour-dots" id="tour-dots"></div>
+        <div class="tour-actions">
+          <button class="btn ghost" id="tour-back" type="button">Back</button>
+          <button class="btn primary" id="tour-next" type="button">Next</button>
+        </div>
+        <button class="linklike" id="tour-open" type="button">Open the desk</button>
+      </div>
+    </div>
+  </section>
+
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">☎</span><span class="brand-name">ServiceDesk</span></div>
+    <button class="btn small ghost" id="reset-demo" type="button" data-action="reset-demo">Reset demo</button>
+  </header>
+
+  <div class="demo-banner" role="note">
+    Demo data — synthetic team &amp; customers only. The call queue is a <strong>simulation</strong> for handling &amp; training — no real phone lines are connected in v1.
+  </div>
+
+  <main id="view" class="view" tabindex="-1"></main>
+
+  <nav class="bottomnav" aria-label="Sections">
+    <button type="button" data-action="goto" data-view="home" class="nav-btn" aria-label="Home">
+      <span class="nav-ico" aria-hidden="true">⌂</span><span>Home</span>
+    </button>
+    <button type="button" data-action="goto" data-view="tickets" class="nav-btn" aria-label="Tickets">
+      <span class="nav-ico" aria-hidden="true">✉</span><span>Tickets</span>
+      <span class="nav-badge" id="nav-ticket-badge" hidden></span>
+    </button>
+    <button type="button" data-action="goto" data-view="queue" class="nav-btn" aria-label="Call queue">
+      <span class="nav-ico" aria-hidden="true">☎</span><span>Calls</span>
+      <span class="nav-badge" id="nav-queue-badge" hidden></span>
+    </button>
+    <button type="button" data-action="goto" data-view="agents" class="nav-btn" aria-label="Agents">
+      <span class="nav-ico" aria-hidden="true">◉</span><span>Agents</span>
+    </button>
+  </nav>
+
+  <!-- New ticket sheet -->
+  <div class="sheet" id="sheet-new" hidden>
+    <div class="sheet-card">
+      <h2>New ticket</h2>
+      <form id="form-new">
+        <label>Customer name <input name="customer" required autocomplete="off" placeholder="e.g. Sarah Mitchell"></label>
+        <label>Contact (email or phone) <input name="contact" required autocomplete="off" placeholder="email or phone"></label>
+        <label>Channel
+          <span class="seg" id="seg-channel">
+            <button type="button" data-value="Call">Call</button>
+            <button type="button" data-value="Email" class="on">Email</button>
+            <button type="button" data-value="Chat">Chat</button>
+          </span>
+        </label>
+        <label>Category
+          <select name="category">
+            <option>Billing</option><option>Login &amp; access</option><option>Product bug</option>
+            <option>Shipping</option><option>Feature request</option>
+          </select>
+        </label>
+        <label>Priority
+          <span class="seg" id="seg-priority">
+            <button type="button" data-value="Low">Low</button>
+            <button type="button" data-value="Medium" class="on">Medium</button>
+            <button type="button" data-value="High">High</button>
+            <button type="button" data-value="Urgent">Urgent</button>
+          </span>
+        </label>
+        <label>What’s wrong? <textarea name="description" rows="3" required placeholder="Describe the issue…"></textarea></label>
+        <div class="sheet-actions">
+          <button class="btn ghost" type="button" data-action="close-sheet">Cancel</button>
+          <button class="btn primary" type="submit">Create ticket</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Active call sheet -->
+  <div class="sheet" id="sheet-call" hidden>
+    <div class="sheet-card">
+      <div class="call-head">
+        <div class="call-avatar" aria-hidden="true">☎</div>
+        <div>
+          <h2 id="call-name"></h2>
+          <p id="call-meta" class="muted"></p>
+        </div>
+        <div class="call-timer" id="call-timer" data-tick="call">0:00</div>
+      </div>
+      <p class="muted" id="call-reason"></p>
+      <div class="sheet-actions col">
+        <button class="btn primary" type="button" data-action="call-create-ticket">Create ticket from this call</button>
+        <button class="btn" type="button" data-action="call-link-ticket">Link to an existing ticket</button>
+        <div id="call-link-wrap" hidden>
+          <select id="call-link-select" aria-label="Choose a ticket to link"></select>
+          <button class="btn" type="button" data-action="call-confirm-link">Link ticket</button>
+        </div>
+        <button class="btn danger" type="button" data-action="call-end">End call</button>
+      </div>
+      <div id="call-end-wrap" hidden>
+        <label>Disposition
+          <select id="call-disposition">
+            <option>Resolved</option><option>Callback needed</option><option>Escalated</option><option>Wrong number</option>
+          </select>
+        </label>
+        <label>Call notes <textarea id="call-notes" rows="2" placeholder="What happened on the call?"></textarea></label>
+        <button class="btn primary" type="button" data-action="call-save">Save call</button>
+      </div>
+      <p class="muted small" id="call-linked" hidden></p>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+{
+  "name": "service-desk",
+  "version": "1.0.0",
+  "description": "",
+  "main": "app.js",
+  "directories": {
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Rtumma756/service-desk.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/Rtumma756/service-desk/issues"
+  },
+  "homepage": "https://github.com/Rtumma756/service-desk#readme",
+  "devDependencies": {
+    "playwright": "^1.65.2"
+  }
+}

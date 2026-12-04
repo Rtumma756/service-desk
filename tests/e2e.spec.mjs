@@ -1,0 +1,188 @@
+// ServiceDesk end-to-end regression — Playwright, headless Chromium, 390px viewport.
+// Serves the app locally, drives the real flows, asserts the numbers move.
+// Run: node tests/e2e.spec.mjs  (exit 0 = green; needs `npm i -D playwright`)
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+
+const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const PORT = 8933;
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.jpg': 'image/jpeg', '.png': 'image/png' };
+
+const server = http.createServer((req, res) => {
+  const p = path.join(DIR, req.url === '/' ? 'index.html' : decodeURIComponent(req.url.split('?')[0]));
+  if (!p.startsWith(DIR) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream' });
+  fs.createReadStream(p).pipe(res);
+});
+
+let failures = 0;
+function check(name, ok, extra = '') {
+  console.log((ok ? '  PASS ' : '  FAIL ') + name + (extra ? ' — ' + extra : ''));
+  if (!ok) failures++;
+}
+
+/* Real touch swipe via CDP — generates genuine touch -> pointer events. */
+async function touchSwipe(pg, x0, y0, x1, y1) {
+  const cdp = await pg.context().newCDPSession(pg);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y: y0, id: 1 }] });
+  const steps = 8;
+  for (let i = 1; i <= steps; i++) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 + ((x1 - x0) * i) / steps, y: y0 + ((y1 - y0) * i) / steps, id: 1 }] });
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+
+async function mouseSwipe(pg, x0, y0, x1, y1) {
+  await pg.mouse.move(x0, y0);
+  await pg.mouse.down();
+  await pg.mouse.move(x1, y1, { steps: 10 });
+  await pg.mouse.up();
+}
+
+await new Promise((r) => server.listen(PORT, '127.0.0.1', r));
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+page.on('pageerror', (e) => { console.log('  PAGEERROR ' + e.message); failures++; });
+page.on('console', (m) => { if (m.type() === 'error') { console.log('  CONSOLE-ERROR ' + m.text()); failures++; } });
+
+try {
+  await page.goto(`http://127.0.0.1:${PORT}/`, { waitUntil: 'networkidle' });
+
+  // 1. Tour renders: 3 steps, each with its own photo + sample
+  check('tour step 1 shows', await page.locator('#tour-title', { hasText: 'Take the call' }).isVisible());
+  check('tour sample renders', await page.locator('#tour-sample', { hasText: 'Ravi Patel' }).isVisible());
+  await mouseSwipe(page, 300, 400, 180, 400);
+  check('pointer swipe tour 1 -> 2', await page.locator('#tour-title', { hasText: 'Work it' }).isVisible());
+  await touchSwipe(page, 300, 400, 180, 400);
+  check('touch swipe tour 2 -> 3', await page.locator('#tour-title', { hasText: 'Resolve it' }).isVisible());
+  await page.locator('#tour-next').click(); // "Open the desk"
+  check('tour closes after step 3', await page.locator('#tour').isHidden());
+
+  // 1b. Tour-seen persists: reload lands on the dashboard, not the tour
+  await page.reload({ waitUntil: 'networkidle' });
+  check('reload lands on dashboard', await page.locator('[data-testid="open-count"]').isVisible());
+  check('tour does not reappear after reload', await page.locator('#tour').isHidden());
+
+  // 2. Dashboard seed numbers are exact
+  check('open tickets 6', (await page.locator('[data-testid="open-count"]').textContent()) === '6');
+  check('SLA breached 1', (await page.locator('[data-testid="breached-count"]').textContent()) === '1');
+  check('SLA at risk 1', (await page.locator('[data-testid="atrisk-count"]').textContent()) === '1');
+  check('calls waiting 3', (await page.locator('[data-testid="calls-waiting"]').textContent()) === '3');
+  check('agents online 3 / 5', (await page.locator('[data-testid="agents-online"]').textContent()) === '3 / 5');
+  check('resolved today 2', (await page.locator('[data-testid="resolved-today"]').textContent()) === '2');
+  check('demo banner states simulation plainly', await page.locator('.demo-banner', { hasText: 'simulation' }).isVisible());
+
+  // 3. No horizontal overflow at 390px
+  const sw = await page.evaluate(() => document.documentElement.scrollWidth);
+  check('no horizontal overflow at 390px', sw <= 390, 'scrollWidth=' + sw);
+
+  // 4. Swipe between views — pointer (mouse) and touch
+  await mouseSwipe(page, 300, 400, 180, 400);
+  check('pointer swipe home -> tickets', await page.locator('h2', { hasText: 'Tickets' }).isVisible());
+  await touchSwipe(page, 300, 400, 180, 400);
+  check('touch swipe tickets -> queue', await page.locator('h2', { hasText: 'Call queue' }).isVisible());
+  await mouseSwipe(page, 180, 400, 300, 400);
+  check('pointer swipe queue -> tickets', await page.locator('h2', { hasText: 'Tickets' }).isVisible());
+
+  // 5. Create a ticket -> open count 7, detail opens
+  await page.locator('[data-action="open-new"]').first().click();
+  await page.locator('#form-new [name="customer"]').fill('Test Person');
+  await page.locator('#form-new [name="contact"]').fill('test@example.com');
+  await page.locator('#form-new [name="description"]').fill('Test issue from e2e');
+  await page.locator('#form-new button[type="submit"]').click();
+  check('new ticket detail opens (T-1010)', await page.locator('h2', { hasText: 'T-1010' }).isVisible());
+  await page.locator('[data-action="goto"][data-view="home"]').click();
+  check('open count 7 after create', (await page.locator('[data-testid="open-count"]').textContent()) === '7');
+
+  // 6. Move it through statuses: New -> In progress -> Resolved; dashboard moves
+  await page.locator('[data-action="goto"][data-view="tickets"]').click();
+  await page.locator('[data-action="open-ticket"][data-id="T-1010"]').click();
+  await page.locator('[data-action="set-status"][data-value="In progress"]').click();
+  check('status In progress shown', await page.locator('.pill.Inprogress', { hasText: 'In progress' }).first().isVisible());
+  await page.locator('[data-action="set-status"][data-value="Resolved"]').click();
+  check('status Resolved shown', await page.locator('.pill.Resolved', { hasText: 'Resolved' }).first().isVisible());
+  await page.locator('[data-action="goto"][data-view="home"]').click();
+  check('open count back to 6 after resolve', (await page.locator('[data-testid="open-count"]').textContent()) === '6');
+  check('resolved today 3 after resolve', (await page.locator('[data-testid="resolved-today"]').textContent()) === '3');
+
+  // 7. Canned response inserts into the reply box
+  await page.locator('[data-action="goto"][data-view="tickets"]').click();
+  await page.locator('[data-action="open-ticket"][data-id="T-1001"]').click();
+  await page.locator('[data-action="insert-canned"][data-id="c1"]').click();
+  const replyVal = await page.locator('#reply-box').inputValue();
+  check('canned greeting inserted with name', replyVal.includes('Hi Sarah'), replyVal.slice(0, 40));
+  await page.locator('#reply-box').fill('Looking into the double charge now.');
+  await page.locator('[data-action="send-reply"][data-id="T-1001"]').click();
+  check('reply appears on ticket', await page.locator('.reply', { hasText: 'Looking into the double charge' }).isVisible());
+  check('first response clears the breached chip', (await page.locator('.sla', { hasText: 'Resp answered' }).count()) >= 1);
+
+  // 8. Internal note (separate from replies)
+  await page.locator('#note-box').fill('VIP customer — prioritise.');
+  await page.locator('[data-action="add-note"][data-id="T-1001"]').click();
+  check('note appears', await page.locator('.note', { hasText: 'VIP customer' }).isVisible());
+
+  // 9. Assign to an agent
+  await page.locator('[data-input="assign"]').selectOption('Jordan Lee');
+  check('assign shows Jordan Lee', await page.locator('dd', { hasText: 'Jordan Lee' }).first().isVisible());
+
+  // 10. Call queue: simulate a call, answer it, end it with a disposition
+  await page.locator('[data-action="goto"][data-view="queue"]').click();
+  check('queue shows 3 waiting', (await page.locator('[data-testid="queue-count"]').textContent()).includes('3 waiting'));
+  await page.locator('[data-action="simulate-call"]').click();
+  check('queue shows 4 waiting after simulate', (await page.locator('[data-testid="queue-count"]').textContent()).includes('4 waiting'));
+  await page.locator('[data-action="answer-call"]').first().click();
+  check('call sheet opens', await page.locator('#sheet-call').isVisible());
+  check('call timer ticks', await page.locator('#call-timer').isVisible());
+  await page.waitForTimeout(3000);
+  const timerText = (await page.locator('#call-timer').textContent()).trim();
+  check('call timer counts up (0:02–0:03)', /^0:0[23]$/.test(timerText), timerText);
+  await page.locator('[data-action="call-create-ticket"]').click();
+  check('new-ticket sheet prefilled from call', (await page.locator('#form-new [name="customer"]').inputValue()) === 'Ravi Patel');
+  await page.locator('#form-new [name="description"]').fill('Billing question — discussed on the call.');
+  await page.locator('#form-new button[type="submit"]').click();
+  check('call linked to new ticket', await page.locator('#call-linked', { hasText: 'T-1011' }).isVisible());
+  await page.locator('[data-action="call-end"]').click();
+  await page.locator('[data-action="call-save"]').click();
+  check('call sheet closes after save', await page.locator('#sheet-call').isHidden());
+  await page.locator('[data-action="goto"][data-view="queue"]').click();
+  check('queue back to 3 waiting after call saved', (await page.locator('[data-testid="queue-count"]').textContent()).includes('3 waiting'));
+  check('history shows the saved call', await page.locator('.card', { hasText: 'Ravi Patel' }).first().isVisible());
+
+  // 11. Agents: change a status, dashboard online count moves
+  await page.locator('[data-action="goto"][data-view="agents"]').click();
+  await page.locator('[data-input="agent-status"][data-id="a4"]').selectOption('Available');
+  await page.locator('[data-action="goto"][data-view="home"]').click();
+  check('agents online 4 / 5 after Sam Available', (await page.locator('[data-testid="agents-online"]').textContent()) === '4 / 5');
+
+  // 12. Filters: status filter + search
+  await page.locator('[data-action="goto"][data-view="tickets"]').click();
+  await page.locator('[data-action="filter-status"][data-value="New"]').click();
+  check('New filter shows 3 tickets', (await page.locator('[data-testid="tickets-count"]').textContent()) === '(3)');
+  await page.locator('[data-input="ticket-q"]').fill('checkout');
+  check('search checkout -> 1 result', (await page.locator('[data-testid="tickets-list"] .item').count()) === 1);
+
+  // 13. Two-tap Reset demo restores the exact seed
+  await page.locator('[data-action="goto"][data-view="home"]').click();
+  await page.locator('[data-action="reset-demo"]').click();
+  check('first tap arms only (open still 6)', (await page.locator('[data-testid="open-count"]').textContent()) === '6');
+  await page.locator('[data-action="reset-demo"]').click();
+  await page.waitForTimeout(300);
+  check('after reset, tour shows again (fresh demo)', await page.locator('#tour').isVisible());
+  await page.locator('#tour-open').click();
+  check('open count back to 6 after reset', (await page.locator('[data-testid="open-count"]').textContent()) === '6');
+  check('calls waiting back to 3 after reset', (await page.locator('[data-testid="calls-waiting"]').textContent()) === '3');
+  check('resolved today back to 2 after reset', (await page.locator('[data-testid="resolved-today"]').textContent()) === '2');
+  check('no horizontal overflow after reset', (await page.evaluate(() => document.documentElement.scrollWidth)) <= 390);
+} catch (err) {
+  console.log('  ERROR ' + (err && err.message));
+  failures++;
+} finally {
+  await browser.close();
+  server.close();
+}
+
+console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILURES`);
+process.exit(failures === 0 ? 0 : 1);
