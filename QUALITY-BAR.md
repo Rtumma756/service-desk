@@ -46,11 +46,17 @@ regression gate is green. Phone-only items are marked as phone tests, never clai
 9. Call queue: simulated calls arrive (button + 2-minute auto timer); Answer opens the
    call sheet with a live timer; Create ticket from the call prefills caller/phone and
    links the new ticket; End call with a disposition saves to history; resolving a linked
-   ticket on a Resolved disposition closes the loop; the queue count drops.
+   ticket on a Resolved disposition closes the loop. Answering moves the caller out of
+   the waiting queue at once — the waiting count (dashboard, nav badge, home preview,
+   queue header) drops on answer, not only on save, and the caller shows under
+   "On call now".
 10. Agents: changing a status updates the dashboard online count immediately.
 11. Filters: status chips, priority chips, and search filter the ticket list correctly.
 12. Two-tap Reset demo restores the exact seed (6 open, 3 waiting, 2 resolved today) and
-    shows the tour again (fresh demo). The first tap arms only and changes nothing.
+    shows the tour again (fresh demo). The first tap arms only and changes nothing. The
+    arm never expires on its own — the second tap always fires the reset, even minutes
+    later (the old 4s auto-disarm expired silently while the user was reading, so the
+    confirm needed a third tap).
 13. No horizontal overflow at 390px (scrollWidth == 390).
 14. No sign-in, no payment, no backend — localStorage only, $0.
 15. Swipe: unified Pointer Events (touch + mouse); drags starting on a form control do not
@@ -60,6 +66,11 @@ regression gate is green. Phone-only items are marked as phone tests, never clai
 17. Tour photos are local files (img/step1-3.jpg) — the app never depends on an external
     image host at runtime.
 18. Demo banner states the simulation plainly on every screen.
+19. Answered callers leave the waiting queue immediately (see 9): waiting count, nav
+    badge, and home preview all exclude the on-call caller; the caller stays visible
+    under "On call now" until the call is saved.
+20. A reload mid-call returns the caller to the waiting queue (the call sheet is
+    runtime-only; a stale on-call flag is cleared on load).
 
 ## Regression gate
 

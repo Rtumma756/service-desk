@@ -216,7 +216,7 @@ export function dashboardStats(state, now = Date.now()) {
   const agentsOnline = state.agents.filter((a) => a.status === 'Available' || a.status === 'On call').length;
   return {
     openCount: open.length, byStatus, atrisk, breached,
-    callsWaiting: state.queue.length, agentsOnline,
+    callsWaiting: waitingCalls(state).length, agentsOnline,
     agentsTotal: state.agents.length, resolvedToday,
   };
 }
@@ -289,6 +289,22 @@ export function simulateCall(state, now = Date.now()) {
   };
   state.queue.push(call);
   return call;
+}
+
+// Calls still waiting to be picked up (excludes the one on a live call).
+export function waitingCalls(state) {
+  return state.queue.filter((c) => !c.onCall);
+}
+
+// Answering moves the caller out of the waiting queue into an "on call"
+// state: still visible as the active call, but no longer counted as waiting.
+// The entry stays in state.queue (flagged) so endCall can still find it, and
+// so a reload mid-call returns the caller to the waiting queue — the sheet
+// itself is runtime-only, so a stale onCall flag is cleared on load (see app).
+export function answerCall(state, callId) {
+  const c = state.queue.find((x) => x.id === callId);
+  if (c) c.onCall = true;
+  return c;
 }
 
 export function logCall(state, call, disposition, notes, durationSec, ticketId = null, now = Date.now()) {

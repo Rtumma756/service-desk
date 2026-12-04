@@ -17,7 +17,16 @@ let simOn = true;
 function load() {
   try {
     const raw = localStorage.getItem(S.STORE_KEY);
-    if (raw) { const s = JSON.parse(raw); if (s && s.v === 1 && Array.isArray(s.tickets)) return s; }
+    if (raw) {
+      const s = JSON.parse(raw);
+      if (s && s.v === 1 && Array.isArray(s.tickets)) {
+        // A reload mid-call loses the call sheet (runtime-only), so a stale
+        // onCall flag would strand the caller with no way back — return them
+        // to the waiting queue.
+        if (Array.isArray(s.queue)) s.queue.forEach((c) => { delete c.onCall; });
+        return s;
+      }
+    }
   } catch (e) { /* corrupted storage -> reseed */ }
   const s = S.seedState();
   try { localStorage.setItem(S.STORE_KEY, JSON.stringify(s)); } catch (e) {}
@@ -196,7 +205,7 @@ function renderHome(stats, now) {
   <div class="card">
     <div class="row"><h3 style="margin:0">Call queue</h3>
       <button class="btn small ghost" type="button" data-action="goto" data-view="queue">Open queue →</button></div>
-    ${state.queue.length ? state.queue.slice(0, 3).map((c) => `
+    ${S.waitingCalls(state).length ? S.waitingCalls(state).slice(0, 3).map((c) => `
       <div class="row" style="padding:8px 0;border-top:1px solid var(--line)">
         <div><b>${esc(c.caller)}</b><div class="muted small">${esc(c.reason)}</div></div>
         <span class="wait" data-tick="wait" data-queued="${c.queuedAt}">${S.formatWait(now - c.queuedAt)}</span>
@@ -287,13 +296,24 @@ function renderDetail(id, now) {
 }
 
 function renderQueue(now) {
+  const waiting = S.waitingCalls(state);
+  const onCall = state.queue.filter((c) => c.onCall);
   return `
-  <div class="row" style="margin-top:8px"><h2>Call queue <span class="muted" data-testid="queue-count">(${state.queue.length} waiting)</span></h2>
+  <div class="row" style="margin-top:8px"><h2>Call queue <span class="muted" data-testid="queue-count">(${waiting.length} waiting)</span></h2>
     <button class="btn small ghost" type="button" data-action="toggle-sim">${simOn ? 'Pause simulation' : 'Resume simulation'}</button></div>
   <p class="muted small">Simulated queue — a new demo call arrives about every 2 minutes, or tap below. No real phone lines.</p>
   <button class="btn primary" type="button" data-action="simulate-call" style="width:100%">Simulate an incoming call</button>
+  ${onCall.length ? `<h3>On call now</h3>` + onCall.map((c) => `
+    <div class="card call-card" data-testid="oncall-now">
+      <div class="call-ico" aria-hidden="true">☎</div>
+      <div style="flex:1;min-width:0">
+        <b>${esc(c.caller)}</b> <span class="muted small">${esc(c.phone)}</span>
+        <div class="muted small">${esc(c.reason)}</div>
+      </div>
+      <span class="pill Oncall">On call</span>
+    </div>`).join('') : ''}
   <div data-testid="queue-list">
-  ${state.queue.length ? state.queue.map((c) => `
+  ${waiting.length ? waiting.map((c) => `
     <div class="card call-card">
       <div class="call-ico ring" aria-hidden="true">☎</div>
       <div style="flex:1;min-width:0">
@@ -408,7 +428,14 @@ document.addEventListener('click', (e) => {
     render(); toast(simOn ? 'Call simulation on' : 'Call simulation paused');
   } else if (a === 'answer-call') {
     const call = state.queue.find((c) => c.id === el.dataset.id);
-    if (call) openCallSheet(call);
+    if (call) {
+      // Move the caller out of the waiting queue first, so the waiting count
+      // drops immediately on answer — not only when the call is saved.
+      S.answerCall(state, call.id);
+      save();
+      render();
+      openCallSheet(call);
+    }
   } else if (a === 'call-create-ticket') {
     const f = $('#form-new');
     f.customer.value = activeCall.call.caller;
@@ -458,12 +485,12 @@ document.addEventListener('click', (e) => {
       toast('Demo reset');
       showTour(0);
     } else {
+      // No auto-disarm: the old 4s timeout expired silently while a real user
+      // was still reading, so their second tap only re-armed and the reset
+      // needed a third tap. The arm now stays until the second tap fires it.
       el.dataset.armed = '1';
       el.textContent = 'Tap again to confirm reset';
       el.classList.add('armed');
-      setTimeout(() => {
-        if (el.dataset.armed) { delete el.dataset.armed; el.textContent = 'Reset demo'; el.classList.remove('armed'); }
-      }, 4000);
     }
   }
 });

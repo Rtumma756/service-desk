@@ -112,5 +112,21 @@ check('formatDue 45 -> 45m', S.formatDue(45) === '45m');
 const s2 = S.seedState(NOW);
 check('fresh seed unaffected by mutations', s2.tickets.length === 9 && s2.queue.length === 3);
 
+// 13. Answering moves the caller out of the waiting queue at once (bug fix:
+// the answered caller used to stay listed as waiting until the call was saved)
+const s3 = S.seedState(NOW);
+check('seed queue 3 waiting', S.waitingCalls(s3).length === 3);
+const answered = S.answerCall(s3, 'C-1');
+check('answerCall returns the call', !!answered && answered.caller === 'Ravi Patel');
+check('waiting drops to 2 right after answer', S.waitingCalls(s3).length === 2);
+check('dashboard waiting drops to 2 right after answer', S.dashboardStats(s3, NOW).callsWaiting === 2);
+check('answered caller not in the waiting list', !S.waitingCalls(s3).some((c) => c.id === 'C-1'));
+check('queue still holds 3 entries (on-call kept so endCall finds it)', s3.queue.length === 3);
+check('answerCall on unknown id returns undefined', S.answerCall(s3, 'C-99') === undefined);
+const h2 = S.endCall(s3, 'C-1', 'Resolved', 'Fixed on the call.', 120, null, NOW);
+check('endCall still removes the answered call', s3.queue.length === 2);
+check('endCall logs the right caller', h2.caller === 'Ravi Patel');
+check('history grows to 3', s3.history.length === 3);
+
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILURES`);
 process.exit(failures === 0 ? 0 : 1);

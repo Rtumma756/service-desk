@@ -177,6 +177,9 @@ try {
   check('queue shows 4 waiting after simulate', (await page.locator('[data-testid="queue-count"]').textContent()).includes('4 waiting'));
   await page.locator('[data-action="answer-call"]').first().click();
   check('call sheet opens', await page.locator('#sheet-call').isVisible());
+  check('waiting drops to 3 immediately on answer (not only on save)', (await page.locator('[data-testid="queue-count"]').textContent()).includes('3 waiting'));
+  check('answered caller leaves the waiting list', (await page.locator('[data-testid="queue-list"] .call-card', { hasText: 'Ravi Patel' }).count()) === 0);
+  check('answered caller shows as on call now', await page.locator('[data-testid="oncall-now"]', { hasText: 'Ravi Patel' }).isVisible());
   check('call timer ticks', await page.locator('#call-timer').isVisible());
   await page.waitForTimeout(3000);
   const timerText = (await page.locator('#call-timer').textContent()).trim();
@@ -192,6 +195,12 @@ try {
   await page.locator('[data-action="goto"][data-view="queue"]').click();
   check('queue back to 3 waiting after call saved', (await page.locator('[data-testid="queue-count"]').textContent()).includes('3 waiting'));
   check('history shows the saved call', await page.locator('.card', { hasText: 'Ravi Patel' }).first().isVisible());
+  // Intended behaviour — keep: a Resolved disposition resolves the linked ticket.
+  await page.locator('[data-action="goto"][data-view="home"]').click();
+  check('resolved today 4 after Resolved call saves linked ticket', (await page.locator('[data-testid="resolved-today"]').textContent()) === '4');
+  await page.locator('[data-action="goto"][data-view="tickets"]').click();
+  await page.locator('[data-action="open-ticket"][data-id="T-1011"]').click();
+  check('linked ticket T-1011 shows Resolved', await page.locator('.pill.Resolved', { hasText: 'Resolved' }).first().isVisible());
 
   // 11. Agents: change a status, dashboard online count moves
   await page.locator('[data-action="goto"][data-view="agents"]').click();
@@ -218,6 +227,18 @@ try {
   check('calls waiting back to 3 after reset', (await page.locator('[data-testid="calls-waiting"]').textContent()) === '3');
   check('resolved today back to 2 after reset', (await page.locator('[data-testid="resolved-today"]').textContent()) === '2');
   check('no horizontal overflow after reset', (await page.evaluate(() => document.documentElement.scrollWidth)) <= 390);
+
+  // 14. Reset arm never expires: arm, wait past the old 4s auto-disarm window,
+  // second tap must still fire the reset (bug fix — the live check needed 3 taps)
+  await page.locator('[data-action="reset-demo"]').click();
+  check('reset arms on first tap', (await page.locator('#reset-demo').textContent()).includes('Tap again'));
+  await page.waitForTimeout(5000);
+  check('arm still held after 5s (no silent expiry)', (await page.locator('#reset-demo').textContent()).includes('Tap again'));
+  await page.locator('[data-action="reset-demo"]').click();
+  await page.waitForTimeout(300);
+  check('second tap after 5s fires the reset (tour shows)', await page.locator('#tour').isVisible());
+  await page.locator('#tour-open').click();
+  check('seed intact after delayed reset', (await page.locator('[data-testid="open-count"]').textContent()) === '6');
 } catch (err) {
   console.log('  ERROR ' + (err && err.message));
   failures++;
