@@ -3,15 +3,19 @@
 // Run: node tests/e2e.spec.mjs  (exit 0 = green; needs `npm i -D playwright`)
 import http from 'node:http';
 import fs from 'node:fs';
+import net from 'node:net';
 import path from 'node:path';
+import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
 const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = 8933;
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.jpg': 'image/jpeg', '.png': 'image/png' };
+// LIVE_URL env: run the same suite against a deployed URL instead of localhost.
+const LIVE_URL = process.env.LIVE_URL || null;
 
-const server = http.createServer((req, res) => {
+const server = LIVE_URL ? null : http.createServer((req, res) => {
   const p = path.join(DIR, req.url === '/' ? 'index.html' : decodeURIComponent(req.url.split('?')[0]));
   if (!p.startsWith(DIR) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { res.writeHead(404); return res.end(); }
   res.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream' });
@@ -42,14 +46,52 @@ async function mouseSwipe(pg, x0, y0, x1, y1) {
   await pg.mouse.up();
 }
 
-await new Promise((r) => server.listen(PORT, '127.0.0.1', r));
+const RELAY_PORT = 3129;
+function waitForPort(port, tries = 20) {
+  return new Promise((resolve) => {
+    let n = 0;
+    const tick = () => {
+      const s = net.connect(port, '127.0.0.1');
+      s.on('connect', () => { s.end(); resolve(true); });
+      s.on('error', () => { if (++n >= tries) resolve(false); else setTimeout(tick, 500); });
+    };
+    tick();
+  });
+}
+// Live https runs go through the VM egress proxy via the local CONNECT relay
+// (tests/proxy-relay.mjs), which injects the proxy auth itself. Chromium's own
+// proxy-auth handling fails against this proxy (ERR_TUNNEL_CONNECTION_FAILED).
+async function startRelay() {
+  if (await waitForPort(RELAY_PORT, 2)) return null;
+  const proc = spawn(process.execPath, [path.join(DIR, 'tests', 'proxy-relay.mjs')], { stdio: 'ignore' });
+  proc.on('error', () => undefined);
+  return (await waitForPort(RELAY_PORT)) ? proc : null;
+}
+
+if (server) await new Promise((r) => server.listen(PORT, '127.0.0.1', r));
+let relayProc = null;
+const contextOpts = { viewport: { width: 390, height: 844 } };
+if (LIVE_URL && LIVE_URL.startsWith('https://')) {
+  relayProc = await startRelay();
+  if (relayProc || (await waitForPort(RELAY_PORT, 2))) {
+    contextOpts.proxy = { server: `http://127.0.0.1:${RELAY_PORT}` };
+  } else {
+    console.log('WARN: proxy relay unavailable; live run may fail to reach the site');
+  }
+  // The egress proxy terminates TLS with its own CA, which Playwright's
+  // bundled Chromium does not trust (ERR_CERT_AUTHORITY_INVALID). The site
+  // itself serves a valid Vercel cert (verified via curl); ignore the error
+  // in the test browser only.
+  contextOpts.ignoreHTTPSErrors = true;
+}
 const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+const ctx = await browser.newContext(contextOpts);
+const page = await ctx.newPage();
 page.on('pageerror', (e) => { console.log('  PAGEERROR ' + e.message); failures++; });
 page.on('console', (m) => { if (m.type() === 'error') { console.log('  CONSOLE-ERROR ' + m.text()); failures++; } });
 
 try {
-  await page.goto(`http://127.0.0.1:${PORT}/`, { waitUntil: 'networkidle' });
+  await page.goto(LIVE_URL || `http://127.0.0.1:${PORT}/`, { waitUntil: 'networkidle' });
 
   // 1. Tour renders: 3 steps, each with its own photo + sample
   check('tour step 1 shows', await page.locator('#tour-title', { hasText: 'Take the call' }).isVisible());
@@ -181,7 +223,8 @@ try {
   failures++;
 } finally {
   await browser.close();
-  server.close();
+  if (server) server.close();
+  if (relayProc) relayProc.kill();
 }
 
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILURES`);
