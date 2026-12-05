@@ -100,6 +100,10 @@ try {
   check('pointer swipe tour 1 -> 2', await page.locator('#tour-title', { hasText: 'Work it' }).isVisible());
   await touchSwipe(page, 300, 400, 180, 400);
   check('touch swipe tour 2 -> 3', await page.locator('#tour-title', { hasText: 'Resolve it' }).isVisible());
+  // Benchmark: tour step-3 sample figures are computed live from the desk,
+  // never hard-coded showcase numbers.
+  check('tour step 3 sample shows live desk figures', (await page.locator('#tour-sample').textContent()).includes('6 open · 1 at risk · 1 breached · 3 calls waiting'));
+  check('tour step 3 sample resolved today is live', (await page.locator('#tour-sample').textContent()).includes('Resolved today 2'));
   await page.locator('#tour-next').click(); // "Open the desk"
   check('tour closes after step 3', await page.locator('#tour').isHidden());
 
@@ -116,6 +120,11 @@ try {
   check('agents online 3 / 5', (await page.locator('[data-testid="agents-online"]').textContent()) === '3 / 5');
   check('resolved today 2', (await page.locator('[data-testid="resolved-today"]').textContent()) === '2');
   check('demo banner states simulation plainly', await page.locator('.demo-banner', { hasText: 'simulation' }).isVisible());
+  // Benchmark: every bar shows its value AND its share of the total.
+  const barPcts = await page.locator('.bar-pct').allTextContents();
+  check('status bars show % of open (50/33/17)', barPcts.join(',') === '50%,33%,17%', barPcts.join(','));
+  // Benchmark: screen changes animate (fade/slide), not a hard cut.
+  check('view carries the transition class after render', await page.locator('#view.view-in').count() === 1);
 
   // 3. No horizontal overflow at 390px
   const sw = await page.evaluate(() => document.documentElement.scrollWidth);
@@ -173,10 +182,17 @@ try {
   // 10. Call queue: simulate a call, answer it, end it with a disposition
   await page.locator('[data-action="goto"][data-view="queue"]').click();
   check('queue shows 3 waiting', (await page.locator('[data-testid="queue-count"]').textContent()).includes('3 waiting'));
+  // Benchmark: a phone number never splits across lines mid-number.
+  const phoneRects = await page.evaluate(() => [...document.querySelectorAll('.call-card .nowrap')].map((el) => el.getClientRects().length));
+  check('queue phone numbers render on one line each', phoneRects.length === 3 && phoneRects.every((n) => n === 1), JSON.stringify(phoneRects));
   await page.locator('[data-action="simulate-call"]').click();
   check('queue shows 4 waiting after simulate', (await page.locator('[data-testid="queue-count"]').textContent()).includes('4 waiting'));
   await page.locator('[data-action="answer-call"]').first().click();
   check('call sheet opens', await page.locator('#sheet-call').isVisible());
+  // Benchmark: call-sheet header shows the phone on its own line, and the
+  // queued duration never splits ("2m 18s" stays whole).
+  check('call sheet meta is the phone only', (await page.locator('#call-meta').textContent()).trim() === '+1 (416) 555-0132');
+  check('call sheet reason keeps the queued time whole', await page.locator('#call-reason .nowrap', { hasText: 'queued' }).isVisible());
   check('waiting drops to 3 immediately on answer (not only on save)', (await page.locator('[data-testid="queue-count"]').textContent()).includes('3 waiting'));
   check('answered caller leaves the waiting list', (await page.locator('[data-testid="queue-list"] .call-card', { hasText: 'Ravi Patel' }).count()) === 0);
   check('answered caller shows as on call now', await page.locator('[data-testid="oncall-now"]', { hasText: 'Ravi Patel' }).isVisible());
@@ -204,6 +220,9 @@ try {
 
   // 11. Agents: change a status, dashboard online count moves
   await page.locator('[data-action="goto"][data-view="agents"]').click();
+  // Benchmark: the role sits on its own line under the name, never split
+  // mid-phrase ("Senior / agent").
+  check('agent role is its own line', (await page.locator('.agent', { hasText: 'Maya Chen' }).locator('.muted.small').first().textContent()).trim() === 'Senior agent');
   await page.locator('[data-input="agent-status"][data-id="a4"]').selectOption('Available');
   await page.locator('[data-action="goto"][data-view="home"]').click();
   check('agents online 4 / 5 after Sam Available', (await page.locator('[data-testid="agents-online"]').textContent()) === '4 / 5');

@@ -68,8 +68,16 @@ const TOUR = [
     text: 'Close the loop and see the day at a glance: what’s at risk, what’s breached, who’s free.',
     img: 'img/step3.jpg',
     bg: 'linear-gradient(135deg,#0f7b3d,#00b4a2)',
-    anim: '<span class="anim float">✓ Resolved today — 2 tickets</span>',
-    sample: `<div class="s-title">Today so far</div><div class="s-sub">6 open · 1 at risk · 1 breached · 3 calls waiting</div><div class="s-row"><span class="pill ok">Resolved today 2</span><span class="pill breached">SLA breached 1</span></div>`,
+    // Sample figures are computed live from the desk (see tourTodayStats) —
+    // the tour must never show hard-coded showcase numbers.
+    anim: () => {
+      const st = S.tourTodayStats(state, Date.now());
+      return `<span class="anim float">✓ Resolved today — ${st.resolvedToday} ticket${st.resolvedToday === 1 ? '' : 's'}</span>`;
+    },
+    sample: () => {
+      const st = S.tourTodayStats(state, Date.now());
+      return `<div class="s-title">Today so far</div><div class="s-sub">${st.line}</div><div class="s-row"><span class="pill ok">Resolved today ${st.resolvedToday}</span><span class="pill breached">SLA breached ${st.breached}</span></div>`;
+    },
   },
 ];
 
@@ -78,11 +86,11 @@ function showTour(step) {
   const t = TOUR[step];
   const card = $('#tour-card');
   $('#tour-media').style.backgroundImage = `linear-gradient(180deg,rgba(0,0,0,0) 30%,rgba(0,0,0,.5)), url("${t.img}"), ${t.bg}`;
-  $('#tour-media').innerHTML = t.anim;
+  $('#tour-media').innerHTML = typeof t.anim === 'function' ? t.anim() : t.anim;
   $('#tour-kicker').textContent = t.kicker;
   $('#tour-title').textContent = t.title;
   $('#tour-text').textContent = t.text;
-  $('#tour-sample').innerHTML = t.sample;
+  $('#tour-sample').innerHTML = typeof t.sample === 'function' ? t.sample() : t.sample;
   $('#tour-dots').innerHTML = TOUR.map((_, i) => `<i class="${i === step ? 'on' : ''}"></i>`).join('');
   $('#tour-back').style.visibility = step === 0 ? 'hidden' : 'visible';
   $('#tour-next').textContent = step === TOUR.length - 1 ? 'Open the desk' : 'Next';
@@ -162,11 +170,15 @@ function render() {
   $('#nav-queue-badge').textContent = String(stats.callsWaiting);
   $$('.nav-btn').forEach((b) => b.classList.toggle('on', b.dataset.view === view && !detailId));
   const v = $('#view');
-  if (detailId) { v.innerHTML = renderDetail(detailId, now); return; }
-  if (view === 'home') v.innerHTML = renderHome(stats, now);
+  if (detailId) v.innerHTML = renderDetail(detailId, now);
+  else if (view === 'home') v.innerHTML = renderHome(stats, now);
   else if (view === 'tickets') v.innerHTML = renderTickets(now);
   else if (view === 'queue') v.innerHTML = renderQueue(now);
   else if (view === 'agents') v.innerHTML = renderAgents(now);
+  // Smooth screen transition: re-trigger the fade/slide on every render.
+  v.classList.remove('view-in');
+  void v.offsetWidth;
+  v.classList.add('view-in');
 }
 
 function renderHome(stats, now) {
@@ -191,7 +203,7 @@ function renderHome(stats, now) {
       const n = stats.byStatus[s] || 0;
       const pct = stats.openCount ? Math.round((n / stats.openCount) * 100) : 0;
       const cls = s === 'New' ? '' : s === 'In progress' ? 'amber' : 'green';
-      return `<div class="bar-row"><span class="lbl">${s}</span><span class="bar"><i class="${cls}" style="width:${pct}%"></i></span><b>${n}</b></div>`;
+      return `<div class="bar-row"><span class="lbl">${s}</span><span class="bar"><i class="${cls}" style="width:${pct}%"></i></span><b>${n}</b><span class="muted small bar-pct">${pct}%</span></div>`;
     }).join('')}
   </div>
   <div class="card">
@@ -307,7 +319,8 @@ function renderQueue(now) {
     <div class="card call-card" data-testid="oncall-now">
       <div class="call-ico" aria-hidden="true">☎</div>
       <div style="flex:1;min-width:0">
-        <b>${esc(c.caller)}</b> <span class="muted small">${esc(c.phone)}</span>
+        <b>${esc(c.caller)}</b>
+        <div class="muted small nowrap">${esc(c.phone)}</div>
         <div class="muted small">${esc(c.reason)}</div>
       </div>
       <span class="pill Oncall">On call</span>
@@ -317,7 +330,8 @@ function renderQueue(now) {
     <div class="card call-card">
       <div class="call-ico ring" aria-hidden="true">☎</div>
       <div style="flex:1;min-width:0">
-        <b>${esc(c.caller)}</b> <span class="muted small">${esc(c.phone)}</span>
+        <b>${esc(c.caller)}</b>
+        <div class="muted small nowrap">${esc(c.phone)}</div>
         <div class="muted small">${esc(c.reason)}</div>
         <div class="small">Waiting <span class="wait" data-tick="wait" data-queued="${c.queuedAt}">${S.formatWait(now - c.queuedAt)}</span></div>
       </div>
@@ -343,7 +357,8 @@ function renderAgents(now) {
     <div class="card agent">
       <div class="avatar" aria-hidden="true">${esc(a.name.split(' ').map((w) => w[0]).join(''))}</div>
       <div style="flex:1;min-width:0">
-        <b>${esc(a.name)}</b> <span class="muted small">${esc(a.role)}</span>
+        <b>${esc(a.name)}</b>
+        <div class="muted small">${esc(a.role)}</div>
         <div class="small"><span class="dot ${a.status.replace(/ /g, '')}"></span> ${a.status} · ${open} open ticket${open === 1 ? '' : 's'}</div>
       </div>
       <select data-input="agent-status" data-id="${a.id}" aria-label="Status for ${esc(a.name)}" style="width:128px">
@@ -377,8 +392,10 @@ function fmtClock(sec) { return `${Math.floor(sec / 60)}:${String(sec % 60).padS
 function openCallSheet(call) {
   activeCall = { call, startedAt: Date.now(), linkedTicketId: null };
   $('#call-name').textContent = call.caller;
-  $('#call-meta').textContent = `${call.phone} · queued ${S.formatWait(Date.now() - call.queuedAt)}`;
-  $('#call-reason').textContent = 'Reason: ' + call.reason;
+  // Phone on its own line — the old "phone · queued …" line split the
+  // duration value across lines in the narrow sheet header.
+  $('#call-meta').textContent = call.phone;
+  $('#call-reason').innerHTML = 'Reason: ' + esc(call.reason) + ' · <span class="nowrap">queued ' + S.formatWait(Date.now() - call.queuedAt) + '</span>';
   $('#call-timer').textContent = '0:00';
   $('#call-end-wrap').hidden = true;
   $('#call-link-wrap').hidden = true;

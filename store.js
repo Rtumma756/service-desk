@@ -225,6 +225,17 @@ export function agentOpenCount(state, agentName) {
   return state.tickets.filter((t) => t.agent === agentName && OPEN_STATUSES.includes(t.status)).length;
 }
 
+// Live figures for the tour's "Today so far" sample (step 3) — computed from
+// the current state, never hard-coded, so the tour always matches the desk.
+export function tourTodayStats(state, now = Date.now()) {
+  const s = dashboardStats(state, now);
+  return {
+    line: `${s.openCount} open · ${s.atrisk} at risk · ${s.breached} breached · ${s.callsWaiting} calls waiting`,
+    resolvedToday: s.resolvedToday,
+    breached: s.breached,
+  };
+}
+
 export function createTicket(state, f, now = Date.now()) {
   const id = 'T-' + state.nextTicketNum++;
   const t = ticket({

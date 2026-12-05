@@ -24,6 +24,19 @@ regression gate is green. Phone-only items are marked as phone tests, never clai
   engage seamlessly with no dropped turns or gaps. Applies to every new build too.
 - **Honesty**: the call queue is an in-app simulation for handling and training — no real
   phone lines in v1. The app says so plainly in its demo banner; never imply real calls.
+- **Quality benchmark — DocketCA "Matter financial intelligence" dashboard** (Dec 5, 2026):
+  the bar for every screen, dashboard, report and transition in this app, not just the
+  dashboard. Clean typography and hierarchy, generous spacing, restrained colour (one
+  accent + muted neutrals; colour is never the only signal — every state also has text),
+  a visible value on every bar/segment (count AND its share of the total, with units),
+  every label fully legible at 390px (no truncated labels, no dropped labels, no clipped
+  pills, no mid-number/mid-value line breaks — phone numbers and durations stay whole),
+  every figure computed live from the underlying data (never hard-coded showcase numbers
+  — including the tour's "Today so far" sample), smooth transitions between screens and
+  states (fade/slide, respecting prefers-reduced-motion), and no horizontal overflow at
+  390px. Source: `~/workspace/docketca/DOCKETCA-MATTER-PAGE-REVIEW.md` and
+  `~/workspace/docketca/DOCKETCA-FINANCIAL-INTELLIGENCE.md`. Audit each screen against
+  it with the repo's Playwright harness (390px + desktop screenshots, overflow scan).
 
 ## Proven-good list (each item is covered by the regression suite)
 
@@ -71,6 +84,12 @@ regression gate is green. Phone-only items are marked as phone tests, never clai
     under "On call now" until the call is saved.
 20. A reload mid-call returns the caller to the waiting queue (the call sheet is
     runtime-only; a stale on-call flag is cleared on load).
+21. Benchmark (Dec 5, 2026): every bar shows its value and its % of the total; queue
+    phone numbers and the call-sheet queued time never split across lines; the tour's
+    "Today so far" sample is computed live from the desk; agent roles sit on their own
+    line; screen changes animate (fade/slide) instead of cutting hard. Covered by the
+    store tests (`tourTodayStats`) and the e2e checks (bar %, one-line phones, call-sheet
+    meta/reason, tour sample, agent role, view transition class).
 
 ## Regression gate
 

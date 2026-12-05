@@ -128,5 +128,16 @@ check('endCall still removes the answered call', s3.queue.length === 2);
 check('endCall logs the right caller', h2.caller === 'Ravi Patel');
 check('history grows to 3', s3.history.length === 3);
 
+// 14. Tour step-3 sample figures are computed live, never hard-coded
+// (benchmark: every figure derives from the underlying data)
+const s4 = S.seedState(NOW);
+const tt = S.tourTodayStats(s4, NOW);
+check('tour sample line matches seed desk', tt.line === '6 open · 1 at risk · 1 breached · 3 calls waiting', tt.line);
+check('tour sample resolved today 2', tt.resolvedToday === 2, String(tt.resolvedToday));
+check('tour sample breached 1', tt.breached === 1, String(tt.breached));
+S.setTicketStatus(s4, 'T-1001', 'Resolved', NOW);
+const tt2 = S.tourTodayStats(s4, NOW);
+check('tour sample follows live state (open 5, resolved 3)', tt2.line === '5 open · 1 at risk · 0 breached · 3 calls waiting' && tt2.resolvedToday === 3, tt2.line);
+
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILURES`);
 process.exit(failures === 0 ? 0 : 1);
