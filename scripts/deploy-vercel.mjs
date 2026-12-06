@@ -60,20 +60,18 @@ console.log(`Uploading ${files.length} files...`);
 const deploymentFiles = [];
 for (const rel of files) {
   const buf = fs.readFileSync(path.join(ROOT, rel));
-  const ext = path.extname(rel).toLowerCase();
-  if (BINARY.has(ext)) {
-    const sha = createHash("sha1").update(buf).digest("hex");
-    const res = await callTool("upload_file", {
-      teamId: TEAM_ID,
-      xVercelDigest: sha,
-      contentLength: buf.length,
-      requestBody: buf.toString("base64"),
-    });
-    console.log(`  uploaded ${rel} (${buf.length} bytes, sha ${sha.slice(0, 8)}) ->`, JSON.stringify(res).slice(0, 200));
-    deploymentFiles.push({ file: rel, sha, size: buf.length });
-  } else {
-    deploymentFiles.push({ file: rel, data: buf.toString("utf-8"), encoding: "utf-8" });
-  }
+  // Upload every file by sha: inlining text files in the create_deployment
+  // argv hits the 128KB argv cap (E2BIG) once app.js + store.js pass ~130KB
+  // combined. Each upload_file call carries one file, so it stays under cap.
+  const sha = createHash("sha1").update(buf).digest("hex");
+  const res = await callTool("upload_file", {
+    teamId: TEAM_ID,
+    xVercelDigest: sha,
+    contentLength: buf.length,
+    requestBody: buf.toString("base64"),
+  });
+  console.log(`  uploaded ${rel} (${buf.length} bytes, sha ${sha.slice(0, 8)}) ->`, JSON.stringify(res).slice(0, 200));
+  deploymentFiles.push({ file: rel, sha, size: buf.length });
 }
 
 console.log("Creating production deployment...");
