@@ -56,6 +56,14 @@
     <button type="button" data-action="goto" data-view="agents" class="nav-btn" aria-label="Agents">
       <span class="nav-ico" aria-hidden="true">◉</span><span>Agents</span>
     </button>
+    <button type="button" data-action="goto" data-view="incidents" class="nav-btn" aria-label="Incidents">
+      <span class="nav-ico" aria-hidden="true">⚠</span><span>Incidents</span>
+      <span class="nav-badge" id="nav-incident-badge" hidden></span>
+    </button>
+    <button type="button" data-action="goto" data-view="changes" class="nav-btn" aria-label="Changes">
+      <span class="nav-ico" aria-hidden="true">⇄</span><span>Changes</span>
+      <span class="nav-badge" id="nav-change-badge" hidden></span>
+    </button>
   </nav>
 
   <!-- New ticket sheet -->
@@ -126,6 +134,77 @@
         <button class="btn primary" type="button" data-action="call-save">Save call</button>
       </div>
       <p class="muted small" id="call-linked" hidden></p>
+    </div>
+  </div>
+
+  <!-- New incident sheet -->
+  <div class="sheet" id="sheet-incident" hidden>
+    <div class="sheet-card">
+      <h2>New incident</h2>
+      <form id="form-incident">
+        <label>What’s down or broken? <input name="title" required autocomplete="off" placeholder="e.g. Checkout API down — payments failing"></label>
+        <label>Priority
+          <span class="seg" id="seg-inc-priority">
+            <button type="button" data-value="P1">P1</button>
+            <button type="button" data-value="P2" class="on">P2</button>
+            <button type="button" data-value="P3">P3</button>
+            <button type="button" data-value="P4">P4</button>
+          </span>
+        </label>
+        <label>Severity
+          <select name="severity">
+            <option>Critical</option><option selected>Major</option><option>Minor</option><option>Cosmetic</option>
+          </select>
+        </label>
+        <label>Affected service
+          <select name="service">
+            <option>Checkout API</option><option>Email service</option><option>Mobile app</option>
+            <option>Dashboard</option><option>Help centre</option><option>Billing</option>
+          </select>
+        </label>
+        <label>What’s happening? <textarea name="description" rows="3" required placeholder="Describe the impact…"></textarea></label>
+        <div class="sheet-actions">
+          <button class="btn ghost" type="button" data-action="close-incident-sheet">Cancel</button>
+          <button class="btn primary" type="submit">Log incident</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- New change sheet -->
+  <div class="sheet" id="sheet-change" hidden>
+    <div class="sheet-card">
+      <h2>New change request</h2>
+      <form id="form-change">
+        <label>Change title <input name="title" required autocomplete="off" placeholder="e.g. Upgrade database to Postgres 16"></label>
+        <label>Type
+          <span class="seg" id="seg-change-type">
+            <button type="button" data-value="Standard">Standard</button>
+            <button type="button" data-value="Normal" class="on">Normal</button>
+            <button type="button" data-value="Emergency">Emergency</button>
+          </span>
+        </label>
+        <label>Risk
+          <span class="seg" id="seg-change-risk">
+            <button type="button" data-value="Low">Low</button>
+            <button type="button" data-value="Medium" class="on">Medium</button>
+            <button type="button" data-value="High">High</button>
+          </span>
+        </label>
+        <label>Affected service
+          <select name="service">
+            <option>Checkout API</option><option>Email service</option><option>Mobile app</option>
+            <option>Dashboard</option><option>Help centre</option><option>Billing</option>
+          </select>
+        </label>
+        <label>What does it change? <textarea name="description" rows="3" required placeholder="Describe the change…"></textarea></label>
+        <label>Rollback plan <textarea name="rollback" rows="2" required placeholder="How do we undo it if it goes wrong?"></textarea></label>
+        <label>Proposed date <input type="date" name="scheduled"></label>
+        <div class="sheet-actions">
+          <button class="btn ghost" type="button" data-action="close-change-sheet">Cancel</button>
+          <button class="btn primary" type="submit">Request change</button>
+        </div>
+      </form>
     </div>
   </div>
 

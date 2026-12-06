@@ -13,6 +13,17 @@ Free, no sign-in, no backend — all data lives in the browser (localStorage).
    priority), dashboard with open/at-risk/breached counts, calls waiting, agents online,
    resolved today.
 
+## Incidents & changes
+
+- **Incidents** — Log & triage → Resolve → Review & close. P1–P4 priority + severity,
+  SLA by priority (P1 15m/4h, P2 30m/8h, P3 2h/24h, P4 4h/72h). A ticket escalates
+  to an incident (from the ticket detail) and incidents link to related tickets.
+- **Changes** — Request → Approve & schedule → Implement & review. Types Standard /
+  Normal / Emergency; Normal changes need CAB approval, Standard are pre-approved,
+  Emergency go to the duty manager. Every change carries a risk rating and a rollback
+  plan, and the Changes view shows a calendar of this week's scheduled changes.
+  Changes link to the incidents and tickets they resolve or affect.
+
 ## Honest note
 
 There are **no real phone lines in v1**. The call queue is an in-app simulation for

@@ -32,6 +32,8 @@ const html = get('/') || '';
 check('homepage has ServiceDesk title', html.includes('ServiceDesk'));
 check('homepage has simulation banner text', html.includes('simulation'));
 check('homepage has tour steps', html.includes('tour'));
+check('homepage has Incidents nav', html.includes('Incidents'));
+check('homepage has Changes nav', html.includes('Changes'));
 
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILURES`);
 process.exit(failures === 0 ? 0 : 1);

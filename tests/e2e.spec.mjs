@@ -261,6 +261,93 @@ try {
   check('second tap after 5s fires the reset (tour shows)', await page.locator('#tour').isVisible());
   await page.locator('#tour-open').click();
   check('seed intact after delayed reset', (await page.locator('[data-testid="open-count"]').textContent()) === '6');
+
+  // 15. Incidents: dashboard tiles, list, detail, status flow, link, escalate
+  check('dashboard open incidents 3', (await page.locator('[data-testid="incidents-open"]').textContent()) === '3');
+  check('dashboard changes awaiting approval 1', (await page.locator('[data-testid="changes-awaiting"]').textContent()) === '1');
+  check('dashboard changes scheduled this week 1', (await page.locator('[data-testid="changes-this-week"]').textContent()) === '1');
+  await page.locator('.bottomnav [data-action="goto"][data-view="incidents"]').click();
+  check('incidents list shows 5', (await page.locator('[data-testid="incidents-count"]').textContent()) === '(5)');
+  check('P1 outage listed', await page.locator('[data-testid="incidents-list"]', { hasText: 'INC-2001' }).isVisible());
+  check('no horizontal overflow on incidents view', (await page.evaluate(() => document.documentElement.scrollWidth)) <= 390);
+  await page.locator('[data-action="open-incident"][data-id="INC-2001"]').click();
+  check('incident detail opens (INC-2001)', await page.locator('h2', { hasText: 'INC-2001' }).isVisible());
+  check('incident flow stepper shows 3 steps', (await page.locator('.stepper .step').count()) === 3);
+  check('incident stepper highlights Resolve for In progress', (await page.locator('.stepper .step.on .step-t').textContent()) === 'Resolve');
+  check('incident links ticket T-1006', await page.locator('.card', { hasText: 'T-1006' }).first().isVisible());
+  await page.locator('[data-action="set-incident-status"][data-value="Resolved"]').click();
+  check('incident status Resolved shown', await page.locator('.pill.Resolved', { hasText: 'Resolved' }).first().isVisible());
+  await page.locator('[data-action="goto"][data-view="home"]').click();
+  check('dashboard open incidents 2 after resolve', (await page.locator('[data-testid="incidents-open"]').textContent()) === '2');
+  // Create a new incident
+  await page.locator('.bottomnav [data-action="goto"][data-view="incidents"]').click();
+  await page.locator('[data-action="open-new-incident"]').click();
+  await page.locator('#form-incident [name="title"]').fill('Test outage from e2e');
+  await page.locator('#form-incident [name="description"]').fill('Test incident created by the e2e suite.');
+  await page.locator('#form-incident button[type="submit"]').click();
+  check('new incident detail opens (INC-2006)', await page.locator('h2', { hasText: 'INC-2006' }).isVisible());
+  // Link a ticket to it
+  await page.locator('[data-action="link-incident-ticket"]').click();
+  check('linked ticket shows on incident', await page.locator('.card', { hasText: 'T-1001' }).first().isVisible());
+  // Escalate a ticket to an incident (clear the step-12 list filters first)
+  await page.locator('[data-action="goto"][data-view="tickets"]').click();
+  await page.locator('[data-action="filter-status"][data-value="All"]').click();
+  await page.locator('[data-input="ticket-q"]').fill('');
+  await page.locator('[data-action="open-ticket"][data-id="T-1004"]').click();
+  await page.locator('[data-action="escalate-ticket"][data-id="T-1004"]').click();
+  check('escalate prefills the incident form', (await page.locator('#form-incident [name="title"]').inputValue()).includes('dark mode'));
+  await page.locator('#form-incident button[type="submit"]').click();
+  check('escalated incident opens (INC-2007)', await page.locator('h2', { hasText: 'INC-2007' }).isVisible());
+  check('escalated incident links T-1004', await page.locator('.card', { hasText: 'T-1004' }).first().isVisible());
+  await page.locator('[data-action="goto"][data-view="tickets"]').click();
+  await page.locator('[data-action="open-ticket"][data-id="T-1004"]').click();
+  check('ticket timeline records the escalation', await page.locator('.tl', { hasText: 'Escalated to incident INC-2007' }).isVisible());
+
+  // 16. Changes: list, schedule card, CAB approve, schedule, create, link
+  await page.locator('.bottomnav [data-action="goto"][data-view="changes"]').click();
+  check('changes list shows 6', (await page.locator('[data-testid="changes-count"]').textContent()) === '(6)');
+  check('schedule card shows 1 this week', (await page.locator('[data-testid="changes-week-count"]').textContent()) === '(1)');
+  check('no horizontal overflow on changes view', (await page.evaluate(() => document.documentElement.scrollWidth)) <= 390);
+  await page.locator('[data-action="open-change"][data-id="CHG-3001"]').click();
+  check('change detail opens (CHG-3001)', await page.locator('h2', { hasText: 'CHG-3001' }).isVisible());
+  check('change flow stepper shows 3 steps', (await page.locator('.stepper .step').count()) === 3);
+  check('rollback plan shown', await page.locator('.card', { hasText: 'Restore from the pre-upgrade snapshot' }).first().isVisible());
+  check('CAB approve button shown while In review', await page.locator('[data-action="cab-approve"]').isVisible());
+  await page.locator('[data-action="cab-approve"]').click();
+  check('change status Approved shown', await page.locator('.pill.Approved', { hasText: 'Approved' }).first().isVisible());
+  await page.locator('[data-action="goto"][data-view="home"]').click();
+  check('dashboard changes awaiting 0 after approve', (await page.locator('[data-testid="changes-awaiting"]').textContent()) === '0');
+  // Schedule the approved change 3 days out
+  await page.locator('.bottomnav [data-action="goto"][data-view="changes"]').click();
+  await page.locator('[data-action="open-change"][data-id="CHG-3001"]').click();
+  const schedDate = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
+  await page.locator('#schedule-date').fill(schedDate);
+  await page.locator('[data-action="schedule-change"]').click();
+  check('change status Scheduled shown', await page.locator('.pill.Scheduled', { hasText: 'Scheduled' }).first().isVisible());
+  await page.locator('[data-action="goto"][data-view="home"]').click();
+  check('dashboard changes scheduled this week 2 after scheduling', (await page.locator('[data-testid="changes-this-week"]').textContent()) === '2');
+  // Create a new change
+  await page.locator('.bottomnav [data-action="goto"][data-view="changes"]').click();
+  await page.locator('[data-action="open-new-change"]').click();
+  await page.locator('#form-change [name="title"]').fill('Test change from e2e');
+  await page.locator('#form-change [name="description"]').fill('Test change created by the e2e suite.');
+  await page.locator('#form-change [name="rollback"]').fill('Flag off — one click.');
+  await page.locator('#form-change button[type="submit"]').click();
+  check('new change detail opens (CHG-3007)', await page.locator('h2', { hasText: 'CHG-3007' }).isVisible());
+  check('new change starts Requested', await page.locator('.pill.Requested', { hasText: 'Requested' }).first().isVisible());
+  await page.locator('[data-action="link-change-incident"]').click();
+  check('change links incident INC-2001', await page.locator('.card', { hasText: 'INC-2001' }).first().isVisible());
+
+  // 17. Reset restores the incident/change seeds too
+  await page.locator('[data-action="goto"][data-view="home"]').click();
+  await page.locator('[data-action="reset-demo"]').click();
+  await page.locator('[data-action="reset-demo"]').click();
+  await page.waitForTimeout(300);
+  await page.locator('#tour-open').click();
+  check('incidents open back to 3 after reset', (await page.locator('[data-testid="incidents-open"]').textContent()) === '3');
+  check('changes awaiting back to 1 after reset', (await page.locator('[data-testid="changes-awaiting"]').textContent()) === '1');
+  check('changes this week back to 1 after reset', (await page.locator('[data-testid="changes-this-week"]').textContent()) === '1');
+  check('no horizontal overflow after final reset', (await page.evaluate(() => document.documentElement.scrollWidth)) <= 390);
 } catch (err) {
   console.log('  ERROR ' + (err && err.message));
   failures++;

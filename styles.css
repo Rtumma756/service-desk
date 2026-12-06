@@ -185,4 +185,37 @@ p{margin:6px 0}
 .toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 18px;border-radius:24px;font-weight:700;font-size:14px;z-index:60;max-width:90vw;text-align:center;box-shadow:0 4px 16px rgba(0,0,0,.25)}
 .toast[hidden]{display:none}
 .empty{color:var(--muted);text-align:center;padding:22px 10px;font-size:14px}
+/* incident + change pills */
+.pill.P1{background:var(--red-bg);color:var(--red)}
+.pill.P2{background:#fdebd0;color:#8a4b00}
+.pill.P3{background:#e8eefc;color:#1d4ed8}
+.pill.P4{background:#eef1f4;color:var(--muted)}
+.pill.Triaged{background:#e8eefc;color:#1d4ed8}
+.pill.Critical{background:var(--red-bg);color:var(--red)}
+.pill.Major{background:#fdebd0;color:#8a4b00}
+.pill.Minor{background:#e8eefc;color:#1d4ed8}
+.pill.Cosmetic{background:#eef1f4;color:var(--muted)}
+.pill.Standard{background:#eef1f4;color:var(--muted)}
+.pill.Normal{background:#e8eefc;color:#1d4ed8}
+.pill.Emergency{background:var(--red-bg);color:var(--red)}
+.pill.Requested{background:#e8eefc;color:#1d4ed8}
+.pill.Inreview{background:var(--amber-bg);color:var(--amber)}
+.pill.Approved{background:var(--green-bg);color:var(--green)}
+.pill.Rejected{background:var(--red-bg);color:var(--red)}
+.pill.Scheduled{background:var(--violet-bg);color:var(--violet)}
+.pill.Implementing{background:var(--violet-bg);color:var(--violet)}
+.pill.Implemented{background:var(--green-bg);color:var(--green)}
+.pill.Reviewed{background:#eef1f4;color:var(--muted)}
+
+/* 3-step flow strip (incident + change flows) */
+.stepper{display:flex;align-items:center;gap:6px;margin:12px 0 4px}
+.step{flex:1;display:flex;align-items:center;gap:6px;min-width:0}
+.step-n{flex-shrink:0;width:24px;height:24px;border-radius:50%;background:#eef1f4;color:var(--muted);font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.step-t{font-size:12px;font-weight:700;color:var(--muted);line-height:1.2}
+.step.on .step-n{background:var(--brand);color:#fff}
+.step.on .step-t{color:var(--ink)}
+.step.done .step-n{background:var(--green-bg);color:var(--green)}
+.step.done .step-t{color:var(--muted)}
+.step-arrow{color:#b0b8c0;font-weight:800;flex-shrink:0}
+
 @media (max-width:360px){.stat b{font-size:22px}.view{padding-left:12px;padding-right:12px}}

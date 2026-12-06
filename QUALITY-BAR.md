@@ -90,6 +90,27 @@ regression gate is green. Phone-only items are marked as phone tests, never clai
     line; screen changes animate (fade/slide) instead of cutting hard. Covered by the
     store tests (`tourTodayStats`) and the e2e checks (bar %, one-line phones, call-sheet
     meta/reason, tour sample, agent role, view transition class).
+22. Incidents (Dec 5, 2026): P1–P4 priority + severity, lifecycle New → Triaged →
+    In progress → Resolved → Closed, SLA by P-level (P1 15m/4h, P2 30m/8h, P3 2h/24h,
+    P4 4h/72h) reusing the ticket SLA pattern, triage marks the response SLA met.
+    Seed: 5 incidents — 3 open, 3 P1/P2, 2 response-breached (INC-2001 P1 outage,
+    INC-2002 P2 mail delay). A ticket escalates to an incident (prefilled form, linked
+    both ways, ticket timeline records it); incidents link/unlink open tickets.
+23. Changes (Dec 5, 2026): types Standard / Normal / Emergency, lifecycle Requested →
+    In review → Approved / Rejected → Scheduled → Implementing → Implemented →
+    Reviewed / Closed, CAB approve/reject buttons while In review, risk + rollback plan
+    on every change, schedule card grouping this week's scheduled changes by day.
+    Seed: 6 changes — 1 awaiting approval (CHG-3001), 1 scheduled this week
+    (CHG-3002). Changes link/unlink incidents and tickets.
+24. Dashboard (Dec 5, 2026): open incidents + P1/P2 count, changes awaiting approval,
+    changes scheduled this week — all computed live; an "Incidents & changes" card
+    lists open incidents and changes awaiting CAB. Nav badges show open incidents and
+    changes awaiting approval.
+25. 3-step flow strips (Dec 5, 2026): incidents show Log & triage → Resolve →
+    Review & close; changes show Request → Approve & schedule → Implement & review;
+    the current step is highlighted from the item's status on list and detail.
+26. Migration (Dec 5, 2026): a browser saved before incidents/changes existed keeps
+    its tickets and gains the seeded incidents/changes on load — nothing is lost.
 
 ## Regression gate
 
@@ -105,3 +126,5 @@ Both must exit 0. No deploy, no "done", unless green.
 - Real finger swipe between views on a phone (mouse/pointer + CDP touch are covered by the suite).
 - 390px rendering on a real device (headless 390px is covered by the suite).
 - Call-sheet flow with a real thumb (tap targets, sheet stacking).
+- Incident and change flows with a real thumb (new-incident / new-change sheets,
+  stepper taps, link selects, CAB approve/reject).

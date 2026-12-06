@@ -17,6 +17,25 @@ export const DISPOSITIONS = ['Resolved', 'Callback needed', 'Escalated', 'Wrong 
 export const STORE_KEY = 'servicedesk-v1';
 export const TOUR_KEY = 'servicedesk-tour-seen';
 
+// --- Incident management ---
+export const INCIDENT_PRIORITIES = ['P1', 'P2', 'P3', 'P4'];
+export const INCIDENT_SEVERITIES = ['Critical', 'Major', 'Minor', 'Cosmetic'];
+export const INCIDENT_STATUSES = ['New', 'Triaged', 'In progress', 'Resolved', 'Closed'];
+export const INCIDENT_OPEN = ['New', 'Triaged', 'In progress'];
+// SLA targets by incident priority (response / resolution, minutes).
+export const INCIDENT_SLA = {
+  P1: { responseMin: 15, resolutionMin: 240 },
+  P2: { responseMin: 30, resolutionMin: 480 },
+  P3: { responseMin: 120, resolutionMin: 1440 },
+  P4: { responseMin: 240, resolutionMin: 4320 },
+};
+
+// --- Change management ---
+export const CHANGE_TYPES = ['Standard', 'Normal', 'Emergency'];
+export const CHANGE_STATUSES = ['Requested', 'In review', 'Approved', 'Rejected', 'Scheduled', 'Implementing', 'Implemented', 'Reviewed', 'Closed'];
+export const CHANGE_RISKS = ['Low', 'Medium', 'High'];
+export const SERVICES = ['Checkout API', 'Email service', 'Mobile app', 'Dashboard', 'Help centre', 'Billing'];
+
 export const CANNED = [
   { id: 'c1', title: 'Warm greeting', text: 'Hi {name}, thanks for reaching out — I’m looking into this for you right now.' },
   { id: 'c2', title: 'Escalated', text: 'I’ve escalated this to our senior team. You’ll hear back within 2 hours.' },
@@ -36,6 +55,171 @@ function ticket(o) {
     resolvedAt: o.resolvedAt || null, description: o.description,
     timeline: o.timeline || [], notes: o.notes || [], replies: o.replies || [],
   };
+}
+
+function incident(o) {
+  return {
+    id: o.id, title: o.title, priority: o.priority, severity: o.severity,
+    status: o.status, service: o.service, reporter: o.reporter || null,
+    agent: o.agent || null, createdAt: o.createdAt,
+    firstResponseAt: o.firstResponseAt || null, resolvedAt: o.resolvedAt || null,
+    description: o.description, linkedTicketIds: o.linkedTicketIds || [],
+    timeline: o.timeline || [], notes: o.notes || [],
+  };
+}
+
+function change(o) {
+  return {
+    id: o.id, title: o.title, type: o.type, status: o.status, risk: o.risk,
+    requester: o.requester || null, agent: o.agent || null,
+    affectedServices: o.affectedServices || [], createdAt: o.createdAt,
+    scheduledAt: o.scheduledAt || null, implementedAt: o.implementedAt || null,
+    rollbackPlan: o.rollbackPlan || '', description: o.description,
+    linkedIncidentIds: o.linkedIncidentIds || [], linkedTicketIds: o.linkedTicketIds || [],
+    timeline: o.timeline || [],
+  };
+}
+
+// Seed incidents — realistic spread: a P1 outage in progress, P2s triaged/new,
+// one resolved, one closed. Times are relative to `now` so SLA states are
+// deterministic at seed (INC-2001/2002 response-breached, INC-2003 ok).
+function seedIncidents(now = Date.now()) {
+  const ago = (m) => now - m * MIN;
+  return [
+    incident({
+      id: 'INC-2001', title: 'Checkout API down — payments failing', priority: 'P1', severity: 'Critical',
+      status: 'In progress', service: 'Checkout API', reporter: 'Monitoring alert', agent: 'Maya Chen',
+      createdAt: ago(55), description: 'Checkout API returns 500s on payment authorisation. EU customers cannot complete orders — same outage as ticket T-1006.',
+      linkedTicketIds: ['T-1006'],
+      timeline: [
+        { at: ago(55), text: 'Incident raised by monitoring — checkout error rate over 40%' },
+        { at: ago(40), text: 'Triaged — P1, Maya Chen paged in' },
+        { at: ago(30), text: 'Status quo: payment provider confirmed healthy, fault is in our retry logic' },
+      ],
+    }),
+    incident({
+      id: 'INC-2002', title: 'Password reset emails delayed', priority: 'P2', severity: 'Major',
+      status: 'Triaged', service: 'Email service', reporter: 'Tom Becker', agent: 'Jordan Lee',
+      createdAt: ago(90), description: 'Reset links take over an hour to arrive. Customers cannot log in — see ticket T-1002.',
+      linkedTicketIds: ['T-1002'],
+      timeline: [
+        { at: ago(90), text: 'Incident raised from ticket T-1002' },
+        { at: ago(60), text: 'Triaged — mail queue backlog confirmed, provider ticket open' },
+      ],
+    }),
+    incident({
+      id: 'INC-2003', title: 'Mobile app crashes on photo upload', priority: 'P2', severity: 'Major',
+      status: 'New', service: 'Mobile app', reporter: 'Aisha Khan', agent: null,
+      createdAt: ago(20), description: 'The app closes every time a photo is uploaded from a phone — see ticket T-1003.',
+      linkedTicketIds: ['T-1003'],
+      timeline: [{ at: ago(20), text: 'Incident raised from ticket T-1003' }],
+    }),
+    incident({
+      id: 'INC-2004', title: 'Dashboard charts load slowly', priority: 'P3', severity: 'Minor',
+      status: 'Resolved', service: 'Dashboard', reporter: 'Laura Jensen', agent: 'Priya Nair',
+      createdAt: ago(900), firstResponseAt: ago(840), resolvedAt: ago(60),
+      description: 'Dashboard charts took 20+ seconds to load at peak times.',
+      linkedTicketIds: [],
+      timeline: [
+        { at: ago(900), text: 'Incident raised' },
+        { at: ago(840), text: 'Triaged — slow queries on the reporting database' },
+        { at: ago(60), text: 'Resolved — query cache added, load time under 2s' },
+      ],
+    }),
+    incident({
+      id: 'INC-2005', title: 'Typo in the help centre footer', priority: 'P4', severity: 'Cosmetic',
+      status: 'Closed', service: 'Help centre', reporter: 'Chris Novak', agent: 'Sam Rivera',
+      createdAt: ago(2000), firstResponseAt: ago(1900), resolvedAt: ago(1800),
+      description: '“Copright” in the help centre footer.',
+      linkedTicketIds: [],
+      timeline: [
+        { at: ago(2000), text: 'Incident raised' },
+        { at: ago(1800), text: 'Resolved — copy fixed' },
+        { at: ago(1700), text: 'Closed' },
+      ],
+    }),
+  ];
+}
+
+// Seed changes — one in every part of the lifecycle, so the schedule and the
+// approval queue are populated on first load.
+function seedChanges(now = Date.now()) {
+  const ago = (m) => now - m * MIN;
+  const DAY = 24 * 60 * MIN;
+  return [
+    change({
+      id: 'CHG-3001', title: 'Upgrade database to Postgres 16', type: 'Normal', status: 'In review',
+      risk: 'High', requester: 'Maya Chen', agent: 'Maya Chen', affectedServices: ['Dashboard'],
+      createdAt: ago(300), scheduledAt: null,
+      rollbackPlan: 'Restore from the pre-upgrade snapshot; rollback script db/rollback-16.sql. Estimated restore time 20 minutes.',
+      description: 'Upgrade the reporting database to Postgres 16 for the slow dashboard queries behind INC-2004.',
+      linkedIncidentIds: ['INC-2004'], linkedTicketIds: [],
+      timeline: [
+        { at: ago(300), text: 'Change requested by Maya Chen' },
+        { at: ago(240), text: 'Submitted for CAB review' },
+      ],
+    }),
+    change({
+      id: 'CHG-3002', title: 'Rotate API keys (quarterly)', type: 'Standard', status: 'Scheduled',
+      risk: 'Low', requester: 'Jordan Lee', agent: 'Jordan Lee', affectedServices: ['Checkout API'],
+      createdAt: ago(500), scheduledAt: now + 2 * DAY,
+      rollbackPlan: 'Old keys stay valid for 24 hours after rotation; re-issue from the vault if a service fails to pick up the new key.',
+      description: 'Quarterly rotation of service API keys. Pre-approved standard change — no CAB needed.',
+      linkedIncidentIds: [], linkedTicketIds: [],
+      timeline: [
+        { at: ago(500), text: 'Change requested by Jordan Lee' },
+        { at: ago(480), text: 'Approved as a standard change' },
+        { at: ago(470), text: 'Scheduled' },
+      ],
+    }),
+    change({
+      id: 'CHG-3003', title: 'Migrate email provider to new SMTP relay', type: 'Normal', status: 'Approved',
+      risk: 'Medium', requester: 'Priya Nair', agent: 'Priya Nair', affectedServices: ['Email service'],
+      createdAt: ago(700), scheduledAt: now + 4 * DAY,
+      rollbackPlan: 'Point DNS back to the old relay; the old relay stays warm for 7 days.',
+      description: 'Move outbound mail to the new SMTP relay to clear the backlog behind INC-2002.',
+      linkedIncidentIds: ['INC-2002'], linkedTicketIds: [],
+      timeline: [
+        { at: ago(700), text: 'Change requested by Priya Nair' },
+        { at: ago(600), text: 'CAB approved — risk accepted, rollback tested' },
+      ],
+    }),
+    change({
+      id: 'CHG-3004', title: 'Update help centre copy', type: 'Standard', status: 'Implemented',
+      risk: 'Low', requester: 'Sam Rivera', agent: 'Sam Rivera', affectedServices: ['Help centre'],
+      createdAt: ago(1600), scheduledAt: ago(1500), implementedAt: ago(1400),
+      rollbackPlan: 'Re-publish the previous copy from the content history.',
+      description: 'Fix the footer typo from INC-2005 and refresh the getting-started page.',
+      linkedIncidentIds: ['INC-2005'], linkedTicketIds: [],
+      timeline: [
+        { at: ago(1600), text: 'Change requested by Sam Rivera' },
+        { at: ago(1500), text: 'Scheduled' },
+        { at: ago(1400), text: 'Implemented — copy live' },
+      ],
+    }),
+    change({
+      id: 'CHG-3005', title: 'Hotfix: checkout payment retry logic', type: 'Emergency', status: 'Implementing',
+      risk: 'High', requester: 'Maya Chen', agent: 'Maya Chen', affectedServices: ['Checkout API'],
+      createdAt: ago(45), scheduledAt: ago(30),
+      rollbackPlan: 'Revert to the previous payment retry code (tag v2.14.3) and switch off the retry flag. Rollback takes under 5 minutes.',
+      description: 'Emergency fix for the checkout outage in INC-2001 — retry logic hammers the provider and times out.',
+      linkedIncidentIds: ['INC-2001'], linkedTicketIds: ['T-1006'],
+      timeline: [
+        { at: ago(45), text: 'Emergency change requested by Maya Chen' },
+        { at: ago(40), text: 'Emergency approval — duty manager' },
+        { at: ago(30), text: 'Implementing — fix deploying to staging first' },
+      ],
+    }),
+    change({
+      id: 'CHG-3006', title: 'Enable dark mode on dashboard', type: 'Normal', status: 'Requested',
+      risk: 'Medium', requester: 'Chris Novak', agent: null, affectedServices: ['Dashboard'],
+      createdAt: ago(120), scheduledAt: null,
+      rollbackPlan: 'Feature flag off — dark mode is behind the ui.dark-mode flag, one click to revert.',
+      description: 'Ship the dark mode customers keep asking for (see ticket T-1004) behind a feature flag.',
+      linkedIncidentIds: [], linkedTicketIds: ['T-1004'],
+      timeline: [{ at: ago(120), text: 'Change requested by Chris Novak' }],
+    }),
+  ];
 }
 
 export function seedState(now = Date.now()) {
@@ -135,6 +319,10 @@ export function seedState(now = Date.now()) {
     nextTicketNum: 1010,
     nextCallNum: 4,
     nextHistoryNum: 3,
+    nextIncidentNum: 2006,
+    nextChangeNum: 3007,
+    incidents: seedIncidents(now),
+    changes: seedChanges(now),
     agents: [
       { id: 'a1', name: 'Maya Chen', role: 'Senior agent', status: 'Available' },
       { id: 'a2', name: 'Jordan Lee', role: 'Agent', status: 'Available' },
@@ -197,6 +385,73 @@ export function slaOverall(ticket, now = Date.now()) {
   return 'met';
 }
 
+// --- Incident SLA (same shape as ticket SLA, keyed by P1–P4 targets) ---
+export function incidentSlaFor(inc, now = Date.now()) {
+  const t = INCIDENT_SLA[inc.priority];
+  const out = {};
+  if (inc.firstResponseAt) {
+    out.response = { state: 'met', dueInMin: Math.round((inc.firstResponseAt - (inc.createdAt + t.responseMin * MIN)) / MIN) };
+  } else {
+    const due = inc.createdAt + t.responseMin * MIN;
+    const left = due - now;
+    out.response = { state: left < 0 ? 'breached' : left <= 0.25 * t.responseMin * MIN ? 'atrisk' : 'ok', dueInMin: Math.round(left / MIN) };
+  }
+  if (inc.resolvedAt) {
+    out.resolution = { state: 'met', dueInMin: Math.round((inc.resolvedAt - (inc.createdAt + t.resolutionMin * MIN)) / MIN) };
+  } else {
+    const due = inc.createdAt + t.resolutionMin * MIN;
+    const left = due - now;
+    out.resolution = { state: left < 0 ? 'breached' : left <= 0.25 * t.resolutionMin * MIN ? 'atrisk' : 'ok', dueInMin: Math.round(left / MIN) };
+  }
+  return out;
+}
+
+export function incidentSlaOverall(inc, now = Date.now()) {
+  const s = incidentSlaFor(inc, now);
+  if (INCIDENT_OPEN.includes(inc.status)) {
+    if (s.response.state === 'breached' || s.resolution.state === 'breached') return 'breached';
+    if (s.response.state === 'atrisk' || s.resolution.state === 'atrisk') return 'atrisk';
+    return 'ok';
+  }
+  return 'met';
+}
+
+export function openIncidents(state) {
+  return (state.incidents || []).filter((i) => INCIDENT_OPEN.includes(i.status));
+}
+
+export function incidentStats(state, now = Date.now()) {
+  const open = openIncidents(state);
+  const byStatus = {};
+  for (const s of INCIDENT_STATUSES) byStatus[s] = (state.incidents || []).filter((i) => i.status === s).length;
+  let atrisk = 0, breached = 0;
+  for (const i of open) {
+    const o = incidentSlaOverall(i, now);
+    if (o === 'atrisk') atrisk++;
+    if (o === 'breached') breached++;
+  }
+  return {
+    openCount: open.length, byStatus, atrisk, breached,
+    p1p2Open: open.filter((i) => i.priority === 'P1' || i.priority === 'P2').length,
+    p1Open: open.filter((i) => i.priority === 'P1').length,
+  };
+}
+
+// Changes awaiting CAB approval + changes scheduled in the next 7 days.
+export function changeStats(state, now = Date.now()) {
+  const changes = state.changes || [];
+  const byStatus = {};
+  for (const s of CHANGE_STATUSES) byStatus[s] = changes.filter((c) => c.status === s).length;
+  const weekEnd = now + 7 * 24 * 60 * MIN;
+  const thisWeek = changes.filter((c) => c.status === 'Scheduled' && c.scheduledAt && c.scheduledAt >= now && c.scheduledAt <= weekEnd);
+  return {
+    total: changes.length, byStatus,
+    awaitingApproval: byStatus['In review'] || 0,
+    scheduledThisWeek: thisWeek.length,
+    scheduledThisWeekList: thisWeek.slice().sort((a, b) => a.scheduledAt - b.scheduledAt),
+  };
+}
+
 export function openTickets(state) {
   return state.tickets.filter((t) => OPEN_STATUSES.includes(t.status));
 }
@@ -214,10 +469,16 @@ export function dashboardStats(state, now = Date.now()) {
   const dayStart = new Date(now); dayStart.setHours(0, 0, 0, 0);
   const resolvedToday = state.tickets.filter((t) => t.status === 'Resolved' && t.resolvedAt && t.resolvedAt >= dayStart.getTime()).length;
   const agentsOnline = state.agents.filter((a) => a.status === 'Available' || a.status === 'On call').length;
+  const inc = incidentStats(state, now);
+  const chg = changeStats(state, now);
   return {
     openCount: open.length, byStatus, atrisk, breached,
     callsWaiting: waitingCalls(state).length, agentsOnline,
     agentsTotal: state.agents.length, resolvedToday,
+    incidentsOpen: inc.openCount, incidentsP1P2: inc.p1p2Open, incidentsP1: inc.p1Open,
+    incidentsBreached: inc.breached, incidentsAtrisk: inc.atrisk, incidentsByStatus: inc.byStatus,
+    changesAwaiting: chg.awaitingApproval, changesThisWeek: chg.scheduledThisWeek,
+    changesByStatus: chg.byStatus,
   };
 }
 
@@ -282,6 +543,139 @@ export function addReply(state, id, text, author = 'You', now = Date.now()) {
   if (!t.firstResponseAt) t.firstResponseAt = now;
   t.timeline.push({ at: now, text: 'Reply sent by ' + author });
   return t;
+}
+
+// --- Incidents ---
+export function createIncident(state, f, now = Date.now()) {
+  const id = 'INC-' + state.nextIncidentNum++;
+  const inc = incident({
+    id, title: f.title, priority: f.priority, severity: f.severity,
+    status: 'New', service: f.service, reporter: f.reporter || 'You',
+    agent: f.agent || null, createdAt: now, description: f.description,
+    linkedTicketIds: f.linkedTicketIds ? [...f.linkedTicketIds] : [],
+    timeline: [{ at: now, text: 'Incident raised' + (f.fromTicketId ? ' from ticket ' + f.fromTicketId : '') }],
+  });
+  state.incidents.unshift(inc);
+  return inc;
+}
+
+export function setIncidentStatus(state, id, status, now = Date.now()) {
+  const inc = (state.incidents || []).find((x) => x.id === id);
+  if (!inc || inc.status === status) return inc;
+  inc.status = status;
+  // Triage is the first response — it marks the response SLA met.
+  if (status !== 'New' && !inc.firstResponseAt) inc.firstResponseAt = now;
+  if (status === 'Resolved' && !inc.resolvedAt) inc.resolvedAt = now;
+  if (INCIDENT_OPEN.includes(status)) inc.resolvedAt = null;
+  inc.timeline.push({ at: now, text: 'Status changed to ' + status });
+  return inc;
+}
+
+export function addIncidentNote(state, id, text, author = 'You', now = Date.now()) {
+  const inc = (state.incidents || []).find((x) => x.id === id);
+  if (!inc || !text.trim()) return inc;
+  inc.notes.push({ at: now, author, text: text.trim() });
+  inc.timeline.push({ at: now, text: 'Internal note added by ' + author });
+  return inc;
+}
+
+export function linkIncidentTicket(state, incidentId, ticketId, now = Date.now()) {
+  const inc = (state.incidents || []).find((x) => x.id === incidentId);
+  const t = state.tickets.find((x) => x.id === ticketId);
+  if (!inc || !t) return inc;
+  if (!inc.linkedTicketIds.includes(ticketId)) {
+    inc.linkedTicketIds.push(ticketId);
+    inc.timeline.push({ at: now, text: 'Linked ticket ' + ticketId });
+  }
+  return inc;
+}
+
+export function unlinkIncidentTicket(state, incidentId, ticketId, now = Date.now()) {
+  const inc = (state.incidents || []).find((x) => x.id === incidentId);
+  if (!inc) return inc;
+  inc.linkedTicketIds = inc.linkedTicketIds.filter((x) => x !== ticketId);
+  inc.timeline.push({ at: now, text: 'Unlinked ticket ' + ticketId });
+  return inc;
+}
+
+// A ticket escalates to an incident: the incident is created linked to the
+// ticket, and the ticket's timeline records the escalation.
+export function escalateTicketToIncident(state, ticketId, f, now = Date.now()) {
+  const t = state.tickets.find((x) => x.id === ticketId);
+  if (!t) return null;
+  const inc = createIncident(state, {
+    title: f.title || t.description, priority: f.priority || 'P2',
+    severity: f.severity || 'Major', service: f.service || 'Checkout API',
+    reporter: t.customer, description: f.description || t.description, fromTicketId: ticketId,
+    linkedTicketIds: [ticketId],
+  }, now);
+  t.timeline.push({ at: now, text: 'Escalated to incident ' + inc.id });
+  return inc;
+}
+
+// --- Changes ---
+export function createChange(state, f, now = Date.now()) {
+  const id = 'CHG-' + state.nextChangeNum++;
+  const c = change({
+    id, title: f.title, type: f.type, status: 'Requested', risk: f.risk,
+    requester: f.requester || 'You', agent: f.agent || null,
+    affectedServices: f.affectedServices ? [...f.affectedServices] : [],
+    createdAt: now, scheduledAt: f.scheduledAt || null,
+    rollbackPlan: f.rollbackPlan || '', description: f.description,
+    linkedIncidentIds: f.linkedIncidentIds ? [...f.linkedIncidentIds] : [],
+    linkedTicketIds: f.linkedTicketIds ? [...f.linkedTicketIds] : [],
+    timeline: [{ at: now, text: 'Change requested by ' + (f.requester || 'You') }],
+  });
+  state.changes.unshift(c);
+  return c;
+}
+
+export function setChangeStatus(state, id, status, now = Date.now()) {
+  const c = (state.changes || []).find((x) => x.id === id);
+  if (!c || c.status === status) return c;
+  c.status = status;
+  if (status === 'Implemented' && !c.implementedAt) c.implementedAt = now;
+  const label = status === 'Approved' ? 'CAB approved' : status === 'Rejected' ? 'CAB rejected' : 'Status changed to ' + status;
+  c.timeline.push({ at: now, text: label });
+  return c;
+}
+
+export function linkChangeIncident(state, changeId, incidentId, now = Date.now()) {
+  const c = (state.changes || []).find((x) => x.id === changeId);
+  const inc = (state.incidents || []).find((x) => x.id === incidentId);
+  if (!c || !inc) return c;
+  if (!c.linkedIncidentIds.includes(incidentId)) {
+    c.linkedIncidentIds.push(incidentId);
+    c.timeline.push({ at: now, text: 'Linked incident ' + incidentId });
+  }
+  return c;
+}
+
+export function unlinkChangeIncident(state, changeId, incidentId, now = Date.now()) {
+  const c = (state.changes || []).find((x) => x.id === changeId);
+  if (!c) return c;
+  c.linkedIncidentIds = c.linkedIncidentIds.filter((x) => x !== incidentId);
+  c.timeline.push({ at: now, text: 'Unlinked incident ' + incidentId });
+  return c;
+}
+
+export function linkChangeTicket(state, changeId, ticketId, now = Date.now()) {
+  const c = (state.changes || []).find((x) => x.id === changeId);
+  const t = state.tickets.find((x) => x.id === ticketId);
+  if (!c || !t) return c;
+  if (!c.linkedTicketIds.includes(ticketId)) {
+    c.linkedTicketIds.push(ticketId);
+    c.timeline.push({ at: now, text: 'Linked ticket ' + ticketId });
+  }
+  return c;
+}
+
+export function unlinkChangeTicket(state, changeId, ticketId, now = Date.now()) {
+  const c = (state.changes || []).find((x) => x.id === changeId);
+  if (!c) return c;
+  c.linkedTicketIds = c.linkedTicketIds.filter((x) => x !== ticketId);
+  c.timeline.push({ at: now, text: 'Unlinked ticket ' + ticketId });
+  return c;
 }
 
 export function setAgentStatus(state, agentId, status) {
