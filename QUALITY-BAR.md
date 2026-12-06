@@ -69,7 +69,11 @@ regression gate is green. Phone-only items are marked as phone tests, never clai
     shows the tour again (fresh demo). The first tap arms only and changes nothing. The
     arm never expires on its own — the second tap always fires the reset, even minutes
     later (the old 4s auto-disarm expired silently while the user was reading, so the
-    confirm needed a third tap).
+    confirm needed a third tap). A reset refreshes an open detail view in place: the
+    detail stays open and re-renders from the re-seeded state immediately (incident,
+    change, or ticket) — no stale status behind the tour, no navigation away; nav badges
+    refresh at the same time. (Dec 6, 2026 fix: the reset branch re-seeded state but
+    never re-rendered, so an approved CHG-3001 detail kept showing "Approved".)
 13. No horizontal overflow at 390px (scrollWidth == 390).
 14. No sign-in, no payment, no backend — localStorage only, $0.
 15. Swipe: unified Pointer Events (touch + mouse); drags starting on a form control do not

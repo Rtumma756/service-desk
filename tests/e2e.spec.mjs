@@ -348,6 +348,25 @@ try {
   check('changes awaiting back to 1 after reset', (await page.locator('[data-testid="changes-awaiting"]').textContent()) === '1');
   check('changes this week back to 1 after reset', (await page.locator('[data-testid="changes-this-week"]').textContent()) === '1');
   check('no horizontal overflow after final reset', (await page.evaluate(() => document.documentElement.scrollWidth)) <= 390);
+
+  // 18. Reset refreshes an open detail view in place (no stale status)
+  // Open CHG-3001, approve it, reset while the detail is open: the detail
+  // must show the seed status again without navigating away.
+  await page.locator('.bottomnav [data-action="goto"][data-view="changes"]').click();
+  await page.locator('[data-action="open-change"][data-id="CHG-3001"]').click();
+  await page.locator('[data-action="cab-approve"]').click();
+  check('change status Approved before reset', (await page.locator('#view .pill.Approved').count()) === 1);
+  await page.locator('[data-action="reset-demo"]').click();
+  await page.locator('[data-action="reset-demo"]').click();
+  check('tour shows again after reset from detail', await page.locator('#tour').isVisible());
+  check('open detail still CHG-3001 after reset (no navigation away)', (await page.locator('#view h2').textContent()) === 'CHG-3001');
+  check('open detail shows seed status In review after reset', (await page.locator('#view .pill.Inreview').count()) === 1);
+  check('no stale Approved pill in open detail after reset', (await page.locator('#view .pill.Approved').count()) === 0);
+  check('changes badge back to 1 immediately after reset', (await page.locator('#nav-change-badge').textContent()) === '1');
+  await page.locator('#tour-open').click();
+  check('detail still open after tour dismissed', (await page.locator('#view h2').textContent()) === 'CHG-3001');
+  check('detail still seed status after tour dismissed', (await page.locator('#view .pill.Inreview').count()) === 1);
+  check('no horizontal overflow on refreshed detail', (await page.evaluate(() => document.documentElement.scrollWidth)) <= 390);
 } catch (err) {
   console.log('  ERROR ' + (err && err.message));
   failures++;

@@ -870,7 +870,14 @@ document.addEventListener('click', (e) => {
       state = S.seedState();
       save();
       try { localStorage.removeItem(S.TOUR_KEY); } catch (err) {}
-      detailId = null; detailKind = 'ticket'; view = 'home';
+      // A reset must refresh whatever is on screen right now. Previously the
+      // branch re-seeded state but never re-rendered, so an open detail kept
+      // its pre-reset HTML (stale status, stale badges) behind the tour sheet
+      // until something else rendered. Keep the open detail (incident, change
+      // or ticket) and re-render it from the re-seeded state in place; with
+      // no detail open, return to home as before.
+      if (!detailId) view = 'home';
+      render();
       toast('Demo reset');
       showTour(0);
     } else {
